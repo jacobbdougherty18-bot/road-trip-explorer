@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a1a3e"/>
+      <stop offset="100%" stop-color="#0a0a1a"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6c63ff"/>
+      <stop offset="100%" stop-color="#5a54e0"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="pinGlow">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <!-- Rounded background -->
+  <rect width="512" height="512" rx="100" ry="100" fill="url(#bg)"/>
+  <!-- Subtle border -->
+  <rect width="512" height="512" rx="100" ry="100" fill="none" stroke="#6c63ff" stroke-opacity="0.12" stroke-width="3"/>
+  <!-- Curving road with glow -->
+  <path d="M 105 430 Q 135 300, 215 255 Q 295 210, 260 135 Q 235 80, 295 72"
+        stroke="#6c63ff" stroke-width="44" stroke-linecap="round" fill="none" opacity="0.12" filter="url(#glow)"/>
+  <!-- Main road -->
+  <path d="M 105 430 Q 135 300, 215 255 Q 295 210, 260 135 Q 235 80, 295 72"
+        stroke="url(#road)" stroke-width="36" stroke-linecap="round" fill="none"/>
+  <!-- Road edge highlight -->
+  <path d="M 105 430 Q 135 300, 215 255 Q 295 210, 260 135 Q 235 80, 295 72"
+        stroke="#8b83ff" stroke-width="40" stroke-linecap="round" fill="none" opacity="0.1"/>
+  <!-- White center dashes -->
+  <path d="M 112 410 Q 130 320, 190 275"
+        stroke="white" stroke-width="4" stroke-linecap="round" fill="none"
+        stroke-dasharray="14,18" opacity="0.75"/>
+  <path d="M 205 260 Q 270 225, 262 160"
+        stroke="white" stroke-width="4" stroke-linecap="round" fill="none"
+        stroke-dasharray="14,18" opacity="0.75"/>
+  <path d="M 256 130 Q 242 95, 280 80"
+        stroke="white" stroke-width="4" stroke-linecap="round" fill="none"
+        stroke-dasharray="14,18" opacity="0.75"/>
+  <!-- Pin at end of road -->
+  <circle cx="295" cy="72" r="22" fill="#ff6584" filter="url(#pinGlow)"/>
+  <circle cx="295" cy="72" r="10" fill="white" opacity="0.9"/>
+  <!-- Pin outer glow ring -->
+  <circle cx="295" cy="72" r="32" fill="#ff6584" opacity="0.15"/>
+  <!-- Start dot -->
+  <circle cx="105" cy="430" r="10" fill="#6c63ff" opacity="0.6"/>
+  <circle cx="105" cy="430" r="5" fill="white" opacity="0.4"/>
+  <!-- Compass hint bottom-right -->
+  <g transform="translate(400, 400)">
+    <circle cx="0" cy="0" r="42" fill="none" stroke="#43e97b" stroke-width="2.5" opacity="0.4"/>
+    <circle cx="0" cy="0" r="38" fill="#43e97b" fill-opacity="0.03"/>
+    <!-- N arrow -->
+    <line x1="0" y1="-34" x2="0" y2="-18" stroke="#43e97b" stroke-width="3.5" stroke-linecap="round" opacity="0.65"/>
+    <polygon points="0,-36 -4,-28 4,-28" fill="#43e97b" opacity="0.65"/>
+    <!-- E tick -->
+    <line x1="34" y1="0" x2="20" y2="0" stroke="#43e97b" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
+    <!-- S tick -->
+    <line x1="0" y1="34" x2="0" y2="20" stroke="#43e97b" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
+    <!-- W tick -->
+    <line x1="-34" y1="0" x2="-20" y2="0" stroke="#43e97b" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
+    <!-- N label -->
+    <text x="0" y="-46" text-anchor="middle" font-size="16" font-family="Arial, sans-serif" fill="#43e97b" opacity="0.55" font-weight="bold">N</text>
+  </g>
+  <!-- Decorative stars/dots -->
+  <circle cx="420" cy="110" r="3" fill="white" opacity="0.25"/>
+  <circle cx="90" cy="90" r="2.5" fill="white" opacity="0.2"/>
+  <circle cx="440" cy="240" r="2" fill="white" opacity="0.18"/>
+  <circle cx="370" cy="170" r="1.5" fill="white" opacity="0.15"/>
+  <circle cx="150" cy="160" r="2" fill="white" opacity="0.15"/>
+  <circle cx="350" cy="320" r="1.5" fill="white" opacity="0.12"/>
+</svg>

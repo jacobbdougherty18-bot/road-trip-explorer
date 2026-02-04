@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RoadTrip">
+<meta name="theme-color" content="#0a0a1a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Road Trip Explorer</title>
+<style>
+/* ============ CSS RESET & BASE ============ */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root {
+  --bg: #0a0a1a;
+  --surface: #141428;
+  --surface2: #1e1e3a;
+  --accent: #6c63ff;
+  --accent2: #ff6584;
+  --accent3: #43e97b;
+  --text: #f0f0ff;
+  --text2: #8888aa;
+  --glass: rgba(20,20,40,0.85);
+  --radius: 16px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html,body{
+  height:100%;width:100%;overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  touch-action:manipulation;
+}
+body{display:flex;flex-direction:column;padding-top:var(--safe-top);padding-bottom:var(--safe-bottom)}
+
+/* ============ LOADING SCREEN ============ */
+#loader{
+  position:fixed;inset:0;z-index:9999;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transition:opacity .6s,visibility .6s;
+}
+#loader.hidden{opacity:0;visibility:hidden;pointer-events:none}
+#loader h1{font-size:2rem;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:.5rem}
+#loader p{color:var(--text2);font-size:.9rem;margin-bottom:2rem}
+.loader-road{width:200px;height:4px;background:var(--surface2);border-radius:2px;overflow:hidden;position:relative}
+.loader-road::after{content:'';position:absolute;left:-50%;top:0;width:50%;height:100%;background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);animation:roadLoad 1.2s ease infinite}
+@keyframes roadLoad{to{left:100%}}
+
+/* ============ HEADER ============ */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 20px;background:var(--glass);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(255,255,255,.05);
+  z-index:100;position:relative;
+}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.1rem}
+.logo-icon{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:1rem}
+.header-actions{display:flex;gap:8px}
+.icon-btn{
+  width:40px;height:40px;border-radius:12px;border:none;
+  background:var(--surface2);color:var(--text);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;cursor:pointer;transition:all .2s;
+  position:relative;
+}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.active{background:var(--accent);box-shadow:0 0 20px rgba(108,99,255,.4)}
+.pulse-dot{
+  position:absolute;top:6px;right:6px;width:8px;height:8px;
+  border-radius:50%;background:var(--accent3);
+  animation:pulse 2s ease infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
+
+/* ============ MAIN CONTENT ============ */
+main{flex:1;overflow:hidden;position:relative}
+
+/* Map container */
+#map-container{
+  position:absolute;inset:0;
+  background:var(--bg);
+  overflow:hidden;
+}
+#map-canvas{width:100%;height:100%}
+
+/* ============ FLOATING PANELS ============ */
+.speed-strip{
+  position:absolute;top:16px;left:50%;transform:translateX(-50%);
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-radius:20px;padding:8px 20px;
+  display:flex;align-items:center;gap:16px;
+  border:1px solid rgba(255,255,255,.08);
+  z-index:50;min-width:280px;justify-content:center;
+}
+.speed-value{font-size:2rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.speed-unit{font-size:.7rem;color:var(--text2);text-transform:uppercase;letter-spacing:.1em}
+.speed-divider{width:1px;height:32px;background:rgba(255,255,255,.1)}
+.stat-mini{text-align:center}
+.stat-mini .val{font-size:1rem;font-weight:700;font-variant-numeric:tabular-nums}
+.stat-mini .lbl{font-size:.6rem;color:var(--text2);text-transform:uppercase;letter-spacing:.05em}
+
+/* ============ DISCOVER RADAR ============ */
+.discover-panel{
+  position:absolute;bottom:100px;left:16px;right:16px;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-radius:var(--radius);
+  border:1px solid rgba(255,255,255,.08);
+  z-index:50;overflow:hidden;
+  max-height:0;opacity:0;
+  transition:max-height .4s cubic-bezier(.4,0,.2,1),opacity .3s,padding .3s;
+  padding:0 16px;
+}
+.discover-panel.open{max-height:400px;opacity:1;padding:16px}
+.discover-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.discover-header h3{font-size:.85rem;font-weight:700;display:flex;align-items:center;gap:8px}
+.discover-header h3::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--accent3);animation:pulse 2s ease infinite}
+.discover-cards{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.discover-cards::-webkit-scrollbar{display:none}
+.discover-card{
+  flex:0 0 200px;scroll-snap-align:start;
+  background:var(--surface2);border-radius:12px;
+  overflow:hidden;cursor:pointer;
+  transition:transform .2s;
+}
+.discover-card:active{transform:scale(.97)}
+.card-img{height:100px;background-size:cover;background-position:center;position:relative}
+.card-img::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.6))}
+.card-badge{
+  position:absolute;top:8px;left:8px;
+  padding:3px 8px;border-radius:6px;
+  font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+  z-index:1;
+}
+.badge-scenic{background:rgba(67,233,123,.2);color:var(--accent3)}
+.badge-food{background:rgba(255,101,132,.2);color:var(--accent2)}
+.badge-attraction{background:rgba(108,99,255,.2);color:var(--accent)}
+.badge-historic{background:rgba(255,193,7,.2);color:#ffc107}
+.card-info{padding:10px}
+.card-info h4{font-size:.8rem;font-weight:700;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-info p{font-size:.65rem;color:var(--text2);display:flex;align-items:center;gap:4px}
+.card-rating{color:#ffc107;font-size:.7rem}
+
+/* ============ WEATHER STRIP ============ */
+.weather-strip{
+  position:absolute;top:16px;right:16px;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-radius:14px;padding:10px 14px;
+  border:1px solid rgba(255,255,255,.08);
+  z-index:50;text-align:center;
+  min-width:70px;
+}
+.weather-icon{font-size:1.5rem;line-height:1}
+.weather-temp{font-size:1rem;font-weight:800;margin-top:2px}
+.weather-desc{font-size:.55rem;color:var(--text2);text-transform:uppercase;letter-spacing:.05em}
+
+/* ============ TRIP JOURNAL ============ */
+.journal-modal{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;visibility:hidden;transition:all .3s;
+}
+.journal-modal.open{opacity:1;visibility:visible}
+.journal-sheet{
+  width:100%;max-width:500px;max-height:85vh;
+  background:var(--surface);border-radius:24px 24px 0 0;
+  padding:24px 20px;overflow-y:auto;
+  transform:translateY(100%);transition:transform .4s cubic-bezier(.4,0,.2,1);
+}
+.journal-modal.open .journal-sheet{transform:translateY(0)}
+.sheet-handle{width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:0 auto 20px}
+.journal-title{font-size:1.3rem;font-weight:800;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+.journal-entry{
+  background:var(--surface2);border-radius:12px;padding:14px;margin-bottom:12px;
+  border-left:3px solid var(--accent);
+}
+.journal-entry .je-date{font-size:.65rem;color:var(--text2);margin-bottom:6px}
+.journal-entry .je-location{font-size:.75rem;color:var(--accent);margin-bottom:4px;font-weight:600}
+.journal-entry .je-text{font-size:.85rem;line-height:1.5}
+.journal-entry .je-photo{width:100%;border-radius:8px;margin-top:8px}
+.journal-add-btn{
+  width:100%;padding:14px;border-radius:12px;border:2px dashed rgba(255,255,255,.15);
+  background:transparent;color:var(--text2);font-size:.85rem;
+  cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.journal-add-btn:active{border-color:var(--accent);color:var(--accent)}
+
+/* New entry form */
+.new-entry-form{
+  background:var(--surface2);border-radius:12px;padding:16px;margin-bottom:12px;
+  display:none;
+}
+.new-entry-form.visible{display:block}
+.new-entry-form textarea{
+  width:100%;height:80px;background:var(--bg);border:1px solid rgba(255,255,255,.1);
+  border-radius:8px;padding:10px;color:var(--text);font-size:.85rem;
+  resize:none;font-family:inherit;
+}
+.new-entry-form textarea::placeholder{color:var(--text2)}
+.new-entry-form textarea:focus{outline:none;border-color:var(--accent)}
+.form-actions{display:flex;gap:8px;margin-top:10px}
+.form-actions button{
+  flex:1;padding:10px;border-radius:8px;border:none;font-weight:700;
+  font-size:.8rem;cursor:pointer;transition:all .2s;
+}
+.btn-save{background:var(--accent);color:white}
+.btn-save:active{transform:scale(.97)}
+.btn-cancel{background:var(--surface);color:var(--text2)}
+.btn-photo{
+  padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,.1);
+  background:transparent;color:var(--text2);font-size:.8rem;cursor:pointer;
+  display:flex;align-items:center;gap:6px;margin-top:8px;
+}
+.photo-preview{width:100%;border-radius:8px;margin-top:8px;display:none}
+
+/* ============ TRIP STATS PANEL ============ */
+.stats-modal{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;visibility:hidden;transition:all .3s;
+}
+.stats-modal.open{opacity:1;visibility:visible}
+.stats-sheet{
+  width:100%;max-width:500px;max-height:85vh;
+  background:var(--surface);border-radius:24px 24px 0 0;
+  padding:24px 20px;overflow-y:auto;
+  transform:translateY(100%);transition:transform .4s cubic-bezier(.4,0,.2,1);
+}
+.stats-modal.open .stats-sheet{transform:translateY(0)}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.stat-card{
+  background:var(--surface2);border-radius:14px;padding:16px;
+  text-align:center;position:relative;overflow:hidden;
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+}
+.stat-card:nth-child(1)::before{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.stat-card:nth-child(2)::before{background:linear-gradient(90deg,var(--accent3),#38f9d7)}
+.stat-card:nth-child(3)::before{background:linear-gradient(90deg,#f093fb,#f5576c)}
+.stat-card:nth-child(4)::before{background:linear-gradient(90deg,#ffc107,#ff6b35)}
+.stat-card .stat-icon{font-size:1.5rem;margin-bottom:8px}
+.stat-card .stat-number{font-size:1.8rem;font-weight:800;font-variant-numeric:tabular-nums}
+.stat-card .stat-label{font-size:.65rem;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
+
+/* Trip timeline */
+.timeline{margin-top:24px}
+.timeline h3{font-size:.85rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.timeline-item{
+  display:flex;gap:12px;margin-bottom:16px;position:relative;
+  padding-left:20px;
+}
+.timeline-item::before{
+  content:'';position:absolute;left:4px;top:8px;
+  width:8px;height:8px;border-radius:50%;background:var(--accent);
+}
+.timeline-item::after{
+  content:'';position:absolute;left:7px;top:20px;bottom:-12px;
+  width:2px;background:rgba(108,99,255,.2);
+}
+.timeline-item:last-child::after{display:none}
+.tl-time{font-size:.6rem;color:var(--text2);min-width:50px;padding-top:2px}
+.tl-content{flex:1}
+.tl-content strong{font-size:.8rem;display:block;margin-bottom:2px}
+.tl-content span{font-size:.7rem;color:var(--text2)}
+
+/* ============ BOTTOM NAV ============ */
+nav{
+  display:flex;align-items:center;justify-content:space-around;
+  padding:8px 16px calc(8px + var(--safe-bottom));
+  background:var(--glass);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid rgba(255,255,255,.05);
+  z-index:100;position:relative;
+}
+.nav-item{
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:6px 16px;border-radius:12px;
+  background:none;border:none;color:var(--text2);
+  font-size:.6rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;
+  cursor:pointer;transition:all .2s;position:relative;
+}
+.nav-item .nav-icon{font-size:1.3rem;transition:transform .2s}
+.nav-item.active{color:var(--accent)}
+.nav-item.active .nav-icon{transform:scale(1.15)}
+.nav-item.active::after{
+  content:'';position:absolute;bottom:-4px;
+  width:20px;height:3px;border-radius:2px;
+  background:var(--accent);
+}
+.nav-item:active{transform:scale(.9)}
+
+/* Center nav button (discover) */
+.nav-discover{
+  width:56px;height:56px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;color:white;font-size:1.4rem;
+  display:flex;align-items:center;justify-content:center;
+  margin-top:-28px;cursor:pointer;
+  box-shadow:0 4px 20px rgba(108,99,255,.4);
+  transition:all .2s;position:relative;
+}
+.nav-discover:active{transform:scale(.92)}
+.nav-discover.active{box-shadow:0 4px 30px rgba(108,99,255,.6)}
+.nav-discover .sonar{
+  position:absolute;inset:-4px;border-radius:50%;
+  border:2px solid var(--accent);
+  animation:sonar 2s ease-out infinite;
+  opacity:0;
+}
+@keyframes sonar{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.5);opacity:0}}
+
+/* ============ MAP STYLES ============ */
+.map-gradient{
+  position:absolute;bottom:0;left:0;right:0;height:120px;
+  background:linear-gradient(transparent,var(--bg));
+  z-index:2;pointer-events:none;
+}
+.map-location-btn{
+  position:absolute;bottom:120px;right:16px;z-index:50;
+  width:44px;height:44px;border-radius:50%;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.1);
+  color:var(--text);font-size:1.2rem;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .2s;
+}
+.map-location-btn:active{transform:scale(.9)}
+
+/* ============ PARTICLES BACKGROUND ============ */
+.particles{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.particle{
+  position:absolute;width:2px;height:2px;
+  background:rgba(108,99,255,.3);border-radius:50%;
+  animation:float linear infinite;
+}
+@keyframes float{
+  0%{transform:translateY(100vh) scale(0);opacity:0}
+  10%{opacity:1}
+  90%{opacity:1}
+  100%{transform:translateY(-10vh) scale(1);opacity:0}
+}
+
+/* ============ MUSIC PLAYER ============ */
+.music-panel{
+  position:absolute;bottom:100px;left:16px;right:16px;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-radius:var(--radius);padding:0;
+  border:1px solid rgba(255,255,255,.08);
+  z-index:50;overflow:hidden;
+  max-height:0;opacity:0;
+  transition:max-height .4s cubic-bezier(.4,0,.2,1),opacity .3s;
+}
+.music-panel.open{max-height:300px;opacity:1;padding:20px}
+.music-title{font-size:.85rem;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.ambience-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ambience-btn{
+  padding:14px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.08);
+  background:var(--surface2);color:var(--text);text-align:center;
+  cursor:pointer;transition:all .2s;
+}
+.ambience-btn:active{transform:scale(.95)}
+.ambience-btn.playing{
+  border-color:var(--accent);background:rgba(108,99,255,.15);
+  box-shadow:0 0 20px rgba(108,99,255,.2);
+}
+.ambience-btn .ab-icon{font-size:1.5rem;margin-bottom:4px}
+.ambience-btn .ab-label{font-size:.65rem;font-weight:600}
+.music-visualizer{
+  display:flex;align-items:flex-end;justify-content:center;
+  gap:3px;height:30px;margin-top:14px;
+}
+.viz-bar{
+  width:4px;border-radius:2px;background:var(--accent);
+  transition:height .15s;
+}
+
+/* ============ TRIP PLANNER ============ */
+.planner-modal{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;visibility:hidden;transition:all .3s;
+}
+.planner-modal.open{opacity:1;visibility:visible}
+.planner-sheet{
+  width:100%;max-width:500px;max-height:90vh;
+  background:var(--surface);border-radius:24px 24px 0 0;
+  padding:24px 20px;overflow-y:auto;
+  transform:translateY(100%);transition:transform .4s cubic-bezier(.4,0,.2,1);
+}
+.planner-modal.open .planner-sheet{transform:translateY(0)}
+.waypoint-list{margin-top:16px}
+.waypoint{
+  display:flex;align-items:center;gap:12px;padding:12px;
+  background:var(--surface2);border-radius:12px;margin-bottom:8px;
+  cursor:grab;position:relative;
+}
+.waypoint:active{cursor:grabbing;background:rgba(108,99,255,.1)}
+.wp-number{
+  width:28px;height:28px;border-radius:50%;
+  background:var(--accent);color:white;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.75rem;font-weight:800;flex-shrink:0;
+}
+.wp-info{flex:1}
+.wp-info h4{font-size:.85rem;font-weight:700}
+.wp-info p{font-size:.65rem;color:var(--text2)}
+.wp-remove{
+  width:28px;height:28px;border-radius:8px;
+  background:rgba(255,101,132,.1);border:none;
+  color:var(--accent2);font-size:.8rem;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.add-waypoint-btn{
+  width:100%;padding:14px;border-radius:12px;
+  border:2px dashed rgba(255,255,255,.15);
+  background:transparent;color:var(--text2);
+  font-size:.85rem;cursor:pointer;margin-top:8px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.route-summary{
+  margin-top:16px;padding:16px;background:var(--surface2);border-radius:12px;
+}
+.route-summary h4{font-size:.8rem;font-weight:700;margin-bottom:10px}
+.route-stats{display:flex;justify-content:space-around}
+.route-stat{text-align:center}
+.route-stat .rs-val{font-size:1.2rem;font-weight:800}
+.route-stat .rs-lbl{font-size:.6rem;color:var(--text2);text-transform:uppercase}
+
+/* ============ ANIMATIONS ============ */
+.fade-in{animation:fadeIn .5s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.slide-up{animation:slideUp .4s cubic-bezier(.4,0,.2,1)}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* ============ COMPASS ============ */
+.compass{
+  position:absolute;top:16px;left:16px;z-index:50;
+  width:50px;height:50px;
+}
+.compass-ring{
+  width:100%;height:100%;border-radius:50%;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.1);
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .3s ease;
+}
+.compass-needle{
+  width:2px;height:20px;position:relative;
+}
+.compass-needle::before{
+  content:'';position:absolute;top:0;left:-3px;
+  width:0;height:0;border-left:4px solid transparent;
+  border-right:4px solid transparent;border-bottom:10px solid #ff4444;
+}
+.compass-needle::after{
+  content:'';position:absolute;bottom:0;left:-3px;
+  width:0;height:0;border-left:4px solid transparent;
+  border-right:4px solid transparent;border-top:10px solid #ffffff;
+}
+.compass-label{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:.45rem;font-weight:800;color:var(--text2);
+}
+
+/* ============ ELEVATION PROFILE ============ */
+.elevation-strip{
+  position:absolute;bottom:100px;left:16px;right:16px;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-radius:var(--radius);padding:0;
+  border:1px solid rgba(255,255,255,.08);
+  z-index:50;overflow:hidden;
+  max-height:0;opacity:0;
+  transition:max-height .4s cubic-bezier(.4,0,.2,1),opacity .3s;
+}
+.elevation-strip.open{max-height:200px;opacity:1;padding:16px}
+.elev-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.elev-header h3{font-size:.8rem;font-weight:700}
+.elev-header span{font-size:.7rem;color:var(--accent3);font-weight:600}
+.elev-chart{height:60px;display:flex;align-items:flex-end;gap:2px}
+.elev-bar{flex:1;background:linear-gradient(to top,var(--accent),var(--accent3));border-radius:2px 2px 0 0;transition:height .3s;min-width:3px;opacity:.7}
+.elev-labels{display:flex;justify-content:space-between;margin-top:4px}
+.elev-labels span{font-size:.55rem;color:var(--text2)}
+
+/* ============ NOTIFICATION TOAST ============ */
+.toast{
+  position:fixed;top:calc(20px + var(--safe-top));left:50%;transform:translateX(-50%) translateY(-100px);
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:14px;padding:12px 20px;
+  z-index:300;display:flex;align-items:center;gap:10px;
+  transition:transform .4s cubic-bezier(.4,0,.2,1);
+  max-width:90%;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast-icon{font-size:1.2rem}
+.toast-text{font-size:.8rem;font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loader">
+  <h1>Road Trip Explorer</h1>
+  <p>Preparing your adventure...</p>
+  <div class="loader-road"></div>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛣️</div>
+    <span>Road Trip</span>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" id="btn-stats" title="Trip Stats">📊</button>
+    <button class="icon-btn" id="btn-planner" title="Route Planner">🗺️</button>
+  </div>
+</header>
+
+<!-- Main Content -->
+<main>
+  <div id="map-container">
+    <canvas id="map-canvas"></canvas>
+    <div class="particles" id="particles"></div>
+  </div>
+
+  <!-- Compass -->
+  <div class="compass" id="compass">
+    <div class="compass-ring" id="compass-ring">
+      <div class="compass-needle"></div>
+    </div>
+  </div>
+
+  <!-- Speed Strip -->
+  <div class="speed-strip" id="speed-strip">
+    <div>
+      <div class="speed-value" id="speed-val">0</div>
+      <div class="speed-unit">mph</div>
+    </div>
+    <div class="speed-divider"></div>
+    <div class="stat-mini">
+      <div class="val" id="trip-miles">0</div>
+      <div class="lbl">Miles</div>
+    </div>
+    <div class="speed-divider"></div>
+    <div class="stat-mini">
+      <div class="val" id="trip-time">0:00</div>
+      <div class="lbl">Time</div>
+    </div>
+  </div>
+
+  <!-- Weather -->
+  <div class="weather-strip" id="weather-strip">
+    <div class="weather-icon" id="weather-icon">☀️</div>
+    <div class="weather-temp" id="weather-temp">72°</div>
+    <div class="weather-desc" id="weather-desc">Clear</div>
+  </div>
+
+  <!-- Discover Panel -->
+  <div class="discover-panel" id="discover-panel">
+    <div class="discover-header">
+      <h3>Nearby Discoveries</h3>
+      <span style="font-size:.7rem;color:var(--text2)" id="discover-count">6 found</span>
+    </div>
+    <div class="discover-cards" id="discover-cards"></div>
+  </div>
+
+  <!-- Ambience Player -->
+  <div class="music-panel" id="music-panel">
+    <div class="music-title">🎵 Road Trip Vibes</div>
+    <div class="ambience-grid" id="ambience-grid"></div>
+    <div class="music-visualizer" id="visualizer"></div>
+  </div>
+
+  <!-- Elevation -->
+  <div class="elevation-strip" id="elevation-strip">
+    <div class="elev-header">
+      <h3>Elevation Profile</h3>
+      <span id="elev-current">1,234 ft</span>
+    </div>
+    <div class="elev-chart" id="elev-chart"></div>
+    <div class="elev-labels">
+      <span>Start</span>
+      <span>Current</span>
+      <span>Destination</span>
+    </div>
+  </div>
+
+  <!-- Map controls -->
+  <button class="map-location-btn" id="btn-locate">📍</button>
+  <div class="map-gradient"></div>
+</main>
+
+<!-- Bottom Navigation -->
+<nav>
+  <button class="nav-item active" data-tab="map">
+    <span class="nav-icon">🗺️</span>
+    Map
+  </button>
+  <button class="nav-item" data-tab="music">
+    <span class="nav-icon">🎵</span>
+    Vibes
+  </button>
+  <button class="nav-discover" id="btn-discover">
+    🔭
+    <div class="sonar"></div>
+  </button>
+  <button class="nav-item" data-tab="elevation">
+    <span class="nav-icon">⛰️</span>
+    Terrain
+  </button>
+  <button class="nav-item" data-tab="journal">
+    <span class="nav-icon">📓</span>
+    Journal
+  </button>
+</nav>
+
+<!-- Journal Modal -->
+<div class="journal-modal" id="journal-modal">
+  <div class="journal-sheet">
+    <div class="sheet-handle"></div>
+    <div class="journal-title">📓 Trip Journal</div>
+    <div id="journal-entries"></div>
+    <div class="new-entry-form" id="new-entry-form">
+      <textarea id="entry-text" placeholder="What's happening on the road? Capture this moment..."></textarea>
+      <button class="btn-photo" id="btn-photo">📷 Add Photo</button>
+      <input type="file" id="photo-input" accept="image/*" capture="environment" style="display:none">
+      <img class="photo-preview" id="photo-preview">
+      <div class="form-actions">
+        <button class="btn-cancel" id="btn-entry-cancel">Cancel</button>
+        <button class="btn-save" id="btn-entry-save">Save Entry</button>
+      </div>
+    </div>
+    <button class="journal-add-btn" id="btn-new-entry">+ New Entry</button>
+  </div>
+</div>
+
+<!-- Stats Modal -->
+<div class="stats-modal" id="stats-modal">
+  <div class="stats-sheet">
+    <div class="sheet-handle"></div>
+    <div class="journal-title">📊 Trip Dashboard</div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon">🛣️</div>
+        <div class="stat-number" id="total-miles">0</div>
+        <div class="stat-label">Miles Driven</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⏱️</div>
+        <div class="stat-number" id="total-time">0h</div>
+        <div class="stat-label">Drive Time</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📍</div>
+        <div class="stat-number" id="total-stops">0</div>
+        <div class="stat-label">Stops Made</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📸</div>
+        <div class="stat-number" id="total-photos">0</div>
+        <div class="stat-label">Photos Taken</div>
+      </div>
+    </div>
+    <div class="timeline">
+      <h3>🕐 Today's Timeline</h3>
+      <div id="timeline-items"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Planner Modal -->
+<div class="planner-modal" id="planner-modal">
+  <div class="planner-sheet">
+    <div class="sheet-handle"></div>
+    <div class="journal-title">🗺️ Route Planner</div>
+    <div class="waypoint-list" id="waypoint-list"></div>
+    <button class="add-waypoint-btn" id="btn-add-waypoint">+ Add Stop</button>
+    <div class="route-summary" id="route-summary">
+      <h4>Route Summary</h4>
+      <div class="route-stats">
+        <div class="route-stat">
+          <div class="rs-val" id="route-distance">0 mi</div>
+          <div class="rs-lbl">Distance</div>
+        </div>
+        <div class="route-stat">
+          <div class="rs-val" id="route-time">0h 0m</div>
+          <div class="rs-lbl">Est. Time</div>
+        </div>
+        <div class="route-stat">
+          <div class="rs-val" id="route-fuel">$0</div>
+          <div class="rs-lbl">Est. Fuel</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span class="toast-icon" id="toast-icon">📍</span>
+  <span class="toast-text" id="toast-text"></span>
+</div>
+
+<script>
+// ============ APP STATE ============
+const state = {
+  position: null,
+  speed: 0,
+  heading: 0,
+  tripStart: Date.now(),
+  totalDistance: 0,
+  lastPosition: null,
+  discoveries: [],
+  journal: JSON.parse(localStorage.getItem('rt-journal') || '[]'),
+  waypoints: JSON.parse(localStorage.getItem('rt-waypoints') || '[]'),
+  activePanel: null,
+  watchId: null,
+  audioCtx: null,
+  currentAmbience: null,
+  ambienceNodes: {},
+  elevation: [],
+  totalStops: parseInt(localStorage.getItem('rt-stops') || '0'),
+  totalPhotos: parseInt(localStorage.getItem('rt-photos') || '0'),
+};
+
+// ============ INIT ============
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loader').classList.add('hidden');
+    initApp();
+  }, 1500);
+});
+
+function initApp() {
+  initMap();
+  initParticles();
+  initGeolocation();
+  initAmbience();
+  initElevation();
+  renderJournal();
+  renderWaypoints();
+  updateStats();
+  setupEventListeners();
+  showToast('🚗', 'Ready for adventure!');
+
+  // Default waypoints for demo
+  if (state.waypoints.length === 0) {
+    state.waypoints = [
+      { name: 'Grand Canyon, AZ', lat: 36.1069, lng: -112.1129, type: 'scenic' },
+      { name: 'Monument Valley, UT', lat: 36.9983, lng: -110.0985, type: 'scenic' },
+      { name: 'Arches National Park, UT', lat: 38.7331, lng: -109.5925, type: 'scenic' },
+      { name: 'Rocky Mountain NP, CO', lat: 40.3428, lng: -105.6836, type: 'scenic' },
+      { name: 'Yellowstone, WY', lat: 44.4280, lng: -110.5885, type: 'scenic' },
+    ];
+    saveWaypoints();
+    renderWaypoints();
+  }
+}
+
+// ============ INTERACTIVE MAP (Canvas) ============
+let mapCtx, mapW, mapH, mapOffset = {x:0,y:0}, mapZoom = 1;
+let mapDragging = false, mapDragStart = {x:0,y:0}, mapDragOffset = {x:0,y:0};
+let routeAnimProgress = 0;
+
+function initMap() {
+  const canvas = document.getElementById('map-canvas');
+  mapCtx = canvas.getContext('2d');
+  resizeMap();
+  window.addEventListener('resize', resizeMap);
+
+  // Touch/mouse interactions
+  canvas.addEventListener('touchstart', onMapTouchStart, {passive:false});
+  canvas.addEventListener('touchmove', onMapTouchMove, {passive:false});
+  canvas.addEventListener('touchend', onMapTouchEnd);
+  canvas.addEventListener('mousedown', onMapMouseDown);
+  canvas.addEventListener('mousemove', onMapMouseMove);
+  canvas.addEventListener('mouseup', onMapMouseUp);
+
+  requestAnimationFrame(drawMap);
+}
+
+function resizeMap() {
+  const canvas = document.getElementById('map-canvas');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  mapW = rect.width;
+  mapH = rect.height;
+  canvas.width = mapW * dpr;
+  canvas.height = mapH * dpr;
+  canvas.style.width = mapW + 'px';
+  canvas.style.height = mapH + 'px';
+  mapCtx.scale(dpr, dpr);
+}
+
+function onMapTouchStart(e) {
+  if (e.touches.length === 1) {
+    mapDragging = true;
+    mapDragStart = {x: e.touches[0].clientX - mapOffset.x, y: e.touches[0].clientY - mapOffset.y};
+  }
+}
+function onMapTouchMove(e) {
+  if (mapDragging && e.touches.length === 1) {
+    e.preventDefault();
+    mapOffset.x = e.touches[0].clientX - mapDragStart.x;
+    mapOffset.y = e.touches[0].clientY - mapDragStart.y;
+  }
+}
+function onMapTouchEnd() { mapDragging = false; }
+function onMapMouseDown(e) { mapDragging = true; mapDragStart = {x: e.clientX - mapOffset.x, y: e.clientY - mapOffset.y}; }
+function onMapMouseMove(e) { if (mapDragging) { mapOffset.x = e.clientX - mapDragStart.x; mapOffset.y = e.clientY - mapDragStart.y; } }
+function onMapMouseUp() { mapDragging = false; }
+
+// Simplified US map drawing with state outlines approximation
+const usaBounds = {minLat:24.5,maxLat:49.5,minLng:-125,maxLng:-66.5};
+
+function geoToCanvas(lat, lng) {
+  const x = ((lng - usaBounds.minLng) / (usaBounds.maxLng - usaBounds.minLng)) * mapW * 1.4 - mapW * 0.2;
+  const y = ((usaBounds.maxLat - lat) / (usaBounds.maxLat - usaBounds.minLat)) * mapH * 1.4 - mapH * 0.15;
+  return {
+    x: x * mapZoom + mapOffset.x + mapW / 2 * (1 - mapZoom),
+    y: y * mapZoom + mapOffset.y + mapH / 2 * (1 - mapZoom)
+  };
+}
+
+// US outline points (simplified)
+const usOutline = [
+  [48.9,-124.7],[48.9,-123.3],[49,-117],[49,-104.1],[49,-95.2],[49.4,-95.2],
+  [47.6,-90.5],[46.8,-89.5],[45.5,-84.8],[43.5,-82.5],[42.5,-83],[42,-81],
+  [42.8,-79],[43.3,-79],[43.6,-76.2],[44.6,-75.8],[45,-74.3],[45,-71.5],
+  [47.5,-68.5],[47.2,-67.8],[44.8,-66.9],[43.5,-70],[42,-70],[41.2,-72],
+  [40.6,-73.8],[40.5,-74],[39.5,-75.5],[38,-75],[37,-76],[35.2,-75.5],
+  [33.8,-78],[32,-80.8],[30.4,-81.3],[28.5,-80.6],[25.2,-80.3],[24.5,-81.8],
+  [24.7,-82.7],[27,-82.7],[29,-83.5],[29.5,-85],[30,-88.5],[29.2,-89.5],
+  [29,-90],[29.3,-93.8],[26,-97.2],[28.4,-97.5],[33.5,-104],[32,-106.5],
+  [31.3,-109.5],[31.3,-111],[32.5,-114.7],[33,-117.3],[34.5,-120.5],
+  [38,-123.5],[42,-124.5],[46.3,-124.1],[48.9,-124.7]
+];
+
+function drawMap() {
+  const ctx = mapCtx;
+  ctx.clearRect(0, 0, mapW, mapH);
+
+  // Background gradient
+  const bgGrad = ctx.createRadialGradient(mapW/2, mapH/2, 0, mapW/2, mapH/2, mapW);
+  bgGrad.addColorStop(0, '#12122a');
+  bgGrad.addColorStop(1, '#0a0a1a');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, mapW, mapH);
+
+  // Draw grid
+  ctx.strokeStyle = 'rgba(108,99,255,0.04)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < mapW; i += 40) {
+    ctx.beginPath(); ctx.moveTo(i + mapOffset.x % 40, 0); ctx.lineTo(i + mapOffset.x % 40, mapH); ctx.stroke();
+  }
+  for (let i = 0; i < mapH; i += 40) {
+    ctx.beginPath(); ctx.moveTo(0, i + mapOffset.y % 40); ctx.lineTo(mapW, i + mapOffset.y % 40); ctx.stroke();
+  }
+
+  // Draw US outline
+  ctx.beginPath();
+  usOutline.forEach((p, i) => {
+    const {x, y} = geoToCanvas(p[0], p[1]);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(108,99,255,0.06)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(108,99,255,0.2)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Draw route
+  if (state.waypoints.length > 1) {
+    routeAnimProgress = Math.min(routeAnimProgress + 0.003, 1);
+
+    // Route shadow
+    ctx.beginPath();
+    state.waypoints.forEach((wp, i) => {
+      const {x, y} = geoToCanvas(wp.lat, wp.lng);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = 'rgba(108,99,255,0.15)';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+
+    // Animated route line
+    const totalPts = state.waypoints.length;
+    const animPts = Math.floor(routeAnimProgress * (totalPts - 1)) + 1;
+
+    ctx.beginPath();
+    for (let i = 0; i < Math.min(animPts + 1, totalPts); i++) {
+      const wp = state.waypoints[i];
+      const {x, y} = geoToCanvas(wp.lat, wp.lng);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    const routeGrad = ctx.createLinearGradient(0, 0, mapW, mapH);
+    routeGrad.addColorStop(0, '#6c63ff');
+    routeGrad.addColorStop(0.5, '#ff6584');
+    routeGrad.addColorStop(1, '#43e97b');
+    ctx.strokeStyle = routeGrad;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 4]);
+    ctx.lineDashOffset = -Date.now() / 50;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Waypoint markers
+    state.waypoints.forEach((wp, i) => {
+      const {x, y} = geoToCanvas(wp.lat, wp.lng);
+
+      // Glow
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, 20);
+      glow.addColorStop(0, i === 0 ? 'rgba(67,233,123,0.4)' : 'rgba(108,99,255,0.3)');
+      glow.addColorStop(1, 'transparent');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dot
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = i === 0 ? '#43e97b' : '#6c63ff';
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Label
+      ctx.font = '600 10px -apple-system, system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.textAlign = 'center';
+      ctx.fillText(wp.name, x, y - 14);
+    });
+  }
+
+  // Draw user position
+  if (state.position) {
+    const {x, y} = geoToCanvas(state.position.lat, state.position.lng);
+
+    // Accuracy circle
+    ctx.beginPath();
+    ctx.arc(x, y, 30, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(108,99,255,0.1)';
+    ctx.fill();
+
+    // Pulse
+    const pulseR = 15 + Math.sin(Date.now() / 400) * 5;
+    ctx.beginPath();
+    ctx.arc(x, y, pulseR, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(108,99,255,0.3)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Position dot
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#6c63ff';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Direction arrow
+    if (state.heading) {
+      const angle = (state.heading - 90) * Math.PI / 180;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(8, -4);
+      ctx.lineTo(8, 4);
+      ctx.closePath();
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Discoveries on map
+  state.discoveries.forEach(d => {
+    const {x, y} = geoToCanvas(d.lat, d.lng);
+    if (x > -20 && x < mapW + 20 && y > -20 && y < mapH + 20) {
+      ctx.font = '16px serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(d.icon, x, y + 6);
+    }
+  });
+
+  requestAnimationFrame(drawMap);
+}
+
+// ============ GEOLOCATION ============
+function initGeolocation() {
+  if (!navigator.geolocation) {
+    showToast('⚠️', 'GPS not available');
+    // Demo mode position
+    state.position = {lat: 36.1069, lng: -112.1129};
+    return;
+  }
+
+  state.watchId = navigator.geolocation.watchPosition(
+    pos => {
+      const newPos = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+
+      if (state.lastPosition) {
+        const dist = haversine(state.lastPosition.lat, state.lastPosition.lng, newPos.lat, newPos.lng);
+        state.totalDistance += dist;
+        localStorage.setItem('rt-distance', state.totalDistance);
+      }
+
+      state.lastPosition = state.position;
+      state.position = newPos;
+      state.speed = pos.coords.speed ? (pos.coords.speed * 2.237).toFixed(0) : 0;
+      state.heading = pos.coords.heading || state.heading;
+
+      updateSpeedDisplay();
+      updateCompass();
+      generateNearbyDiscoveries();
+    },
+    err => {
+      console.log('Geo error, using demo mode');
+      state.position = {lat: 36.1069, lng: -112.1129};
+      startDemoMode();
+    },
+    {enableHighAccuracy: true, maximumAge: 2000, timeout: 10000}
+  );
+}
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 3959;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function startDemoMode() {
+  let demoIdx = 0;
+  const demoRoute = state.waypoints.length > 1 ? state.waypoints : [
+    {lat:36.1069,lng:-112.1129},{lat:36.9983,lng:-110.0985},{lat:38.7331,lng:-109.5925},
+    {lat:40.3428,lng:-105.6836},{lat:44.4280,lng:-110.5885}
+  ];
+
+  setInterval(() => {
+    if (demoIdx < demoRoute.length - 1) {
+      const from = demoRoute[demoIdx];
+      const to = demoRoute[demoIdx + 1];
+      const t = (Date.now() % 5000) / 5000;
+      state.position = {
+        lat: from.lat + (to.lat - from.lat) * t,
+        lng: from.lng + (to.lng - from.lng) * t
+      };
+      state.speed = Math.floor(45 + Math.random() * 30);
+      state.heading = Math.atan2(to.lng - from.lng, to.lat - from.lat) * 180 / Math.PI;
+      state.totalDistance += 0.02;
+
+      if (t > 0.95) demoIdx = (demoIdx + 1) % (demoRoute.length - 1);
+    }
+    updateSpeedDisplay();
+    updateCompass();
+  }, 100);
+
+  generateNearbyDiscoveries();
+  setInterval(generateNearbyDiscoveries, 15000);
+  simulateWeather();
+}
+
+function updateSpeedDisplay() {
+  document.getElementById('speed-val').textContent = state.speed;
+  document.getElementById('trip-miles').textContent = state.totalDistance.toFixed(1);
+
+  const elapsed = Date.now() - state.tripStart;
+  const hrs = Math.floor(elapsed / 3600000);
+  const mins = Math.floor((elapsed % 3600000) / 60000);
+  document.getElementById('trip-time').textContent = `${hrs}:${mins.toString().padStart(2,'0')}`;
+}
+
+function updateCompass() {
+  const ring = document.getElementById('compass-ring');
+  ring.style.transform = `rotate(${-state.heading}deg)`;
+}
+
+// ============ WEATHER ============
+function simulateWeather() {
+  const conditions = [
+    {icon:'☀️',temp:72,desc:'Clear'},
+    {icon:'⛅',temp:68,desc:'Partly Cloudy'},
+    {icon:'🌤️',temp:75,desc:'Mostly Sunny'},
+    {icon:'🌧️',temp:58,desc:'Light Rain'},
+    {icon:'🌩️',temp:52,desc:'Thunderstorm'},
+    {icon:'🌫️',temp:61,desc:'Foggy'},
+    {icon:'❄️',temp:28,desc:'Snow'},
+    {icon:'🌬️',temp:65,desc:'Windy'},
+  ];
+  function setWeather() {
+    const w = conditions[Math.floor(Math.random() * conditions.length)];
+    document.getElementById('weather-icon').textContent = w.icon;
+    document.getElementById('weather-temp').textContent = w.temp + '°';
+    document.getElementById('weather-desc').textContent = w.desc;
+  }
+  setWeather();
+  setInterval(setWeather, 30000);
+}
+
+// Try real weather if position available
+function fetchWeather() {
+  if (!state.position) return;
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${state.position.lat}&longitude=${state.position.lng}&current_weather=true&temperature_unit=fahrenheit`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.current_weather) {
+        const w = data.current_weather;
+        const codes = {0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',51:'🌧️',53:'🌧️',55:'🌧️',61:'🌧️',63:'🌧️',65:'🌧️',71:'❄️',73:'❄️',75:'❄️',77:'❄️',80:'🌧️',81:'🌧️',82:'🌧️',85:'❄️',86:'❄️',95:'🌩️',96:'🌩️',99:'🌩️'};
+        document.getElementById('weather-icon').textContent = codes[w.weathercode] || '☀️';
+        document.getElementById('weather-temp').textContent = Math.round(w.temperature) + '°';
+      }
+    })
+    .catch(() => simulateWeather());
+}
+
+// ============ NEARBY DISCOVERIES ============
+const discoveryDB = [
+  {name:"World's Largest Thermometer",icon:'🌡️',type:'attraction',rating:4.1,desc:'134ft tall roadside wonder',lat:35.2632,lng:-116.0736},
+  {name:"Cadillac Ranch",icon:'🚗',type:'attraction',rating:4.4,desc:'Iconic buried car art installation',lat:35.1872,lng:-101.9870},
+  {name:"Meteor Crater",icon:'☄️',type:'scenic',rating:4.5,desc:'50,000 year old impact site',lat:35.0275,lng:-111.0228},
+  {name:"Horseshoe Bend",icon:'🏜️',type:'scenic',rating:4.8,desc:'Stunning Colorado River viewpoint',lat:36.8791,lng:-111.5104},
+  {name:"Four Corners Monument",icon:'📍',type:'historic',rating:3.8,desc:'Stand in 4 states at once',lat:36.9990,lng:-109.0452},
+  {name:"Petrified Forest",icon:'🪨',type:'scenic',rating:4.6,desc:'Ancient fossilized trees',lat:34.9100,lng:-109.7871},
+  {name:"Route 66 Diner",icon:'🍔',type:'food',rating:4.3,desc:'Classic American roadside eats',lat:35.0844,lng:-106.6504},
+  {name:"Wigwam Motel",icon:'⛺',type:'attraction',rating:4.0,desc:'Sleep in a concrete teepee',lat:35.2002,lng:-111.6220},
+  {name:"Blue Hole",icon:'💧',type:'scenic',rating:4.5,desc:'Crystal clear natural spring',lat:34.9609,lng:-104.6826},
+  {name:"Marfa Lights",icon:'✨',type:'attraction',rating:4.2,desc:'Mysterious desert lights',lat:30.3186,lng:-104.0208},
+  {name:"Palo Duro Canyon",icon:'🏞️',type:'scenic',rating:4.7,desc:'Second largest US canyon',lat:34.9561,lng:-101.6710},
+  {name:"Jack Rabbit Trading Post",icon:'🐰',type:'attraction',rating:4.1,desc:'Iconic Route 66 photo stop',lat:35.0087,lng:-110.3358},
+  {name:"Dixie Truck Stop Pie",icon:'🥧',type:'food',rating:4.6,desc:'Famous home-baked pies',lat:40.5275,lng:-89.5440},
+  {name:"Wall Drug",icon:'🤠',type:'attraction',rating:4.0,desc:'Legendary roadside emporium',lat:43.9925,lng:-102.2413},
+  {name:"Carhenge",icon:'🚘',type:'attraction',rating:4.3,desc:'Stonehenge replica made of cars',lat:42.1422,lng:-102.8578},
+  {name:"Devil's Tower",icon:'🗿',type:'scenic',rating:4.8,desc:'Iconic volcanic rock formation',lat:44.5902,lng:-104.7146},
+  {name:"Corn Palace",icon:'🌽',type:'attraction',rating:3.7,desc:'Building decorated with corn',lat:43.7167,lng:-98.3478},
+  {name:"Salvation Mountain",icon:'🎨',type:'attraction',rating:4.4,desc:'Colorful desert art mountain',lat:33.2542,lng:-115.9119},
+  {name:"Hole N' the Rock",icon:'🕳️',type:'attraction',rating:4.0,desc:'5000 sq ft home in a rock',lat:38.4836,lng:-109.3944},
+  {name:"Roswell UFO Museum",icon:'🛸',type:'attraction',rating:4.1,desc:'Alien encounters & artifacts',lat:33.3943,lng:-104.5230},
+  {name:"Painted Desert",icon:'🎨',type:'scenic',rating:4.7,desc:'Vibrant colored badlands',lat:35.0776,lng:-109.7809},
+  {name:"Bonneville Salt Flats",icon:'🏎️',type:'scenic',rating:4.6,desc:'Surreal endless white desert',lat:40.7718,lng:-113.8486},
+  {name:"Mitchell Corn Palace",icon:'🏛️',type:'historic',rating:3.9,desc:'World-famous crop art palace',lat:43.7114,lng:-98.0299},
+  {name:"Luray Caverns",icon:'💎',type:'scenic',rating:4.7,desc:'Stunning underground cathedral',lat:38.6593,lng:-78.4840},
+  {name:"South of the Border",icon:'🇲🇽',type:'attraction',rating:3.5,desc:'Giant sombrero rest stop',lat:34.2880,lng:-79.0906},
+  {name:"Lucy the Elephant",icon:'🐘',type:'historic',rating:4.2,desc:'6-story elephant building since 1881',lat:39.3218,lng:-74.5137},
+  {name:"The Thing Museum",icon:'❓',type:'attraction',rating:3.6,desc:'Mystery of the desert highway',lat:32.0543,lng:-110.0012},
+  {name:"Old Faithful",icon:'💨',type:'scenic',rating:4.9,desc:'World-famous erupting geyser',lat:44.4605,lng:-110.8281},
+  {name:'Skyline Drive Overlook',icon:'🌄',type:'scenic',rating:4.8,desc:'105 miles of Blue Ridge views',lat:38.2989,lng:-78.6795},
+  {name:'Buc-ees Mega Stop',icon:'⛽',type:'food',rating:4.5,desc:'Texas-sized snacks & fuel',lat:29.9469,lng:-95.3977},
+];
+
+function generateNearbyDiscoveries() {
+  if (!state.position) return;
+  const nearby = discoveryDB
+    .map(d => ({...d, dist: haversine(state.position.lat, state.position.lng, d.lat, d.lng)}))
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, 8);
+
+  state.discoveries = nearby;
+  renderDiscoveries(nearby);
+}
+
+function renderDiscoveries(items) {
+  const container = document.getElementById('discover-cards');
+  document.getElementById('discover-count').textContent = items.length + ' found';
+
+  const typeImages = {
+    scenic: 'linear-gradient(135deg, #43e97b33, #38f9d733)',
+    food: 'linear-gradient(135deg, #ff658433, #f5576c33)',
+    attraction: 'linear-gradient(135deg, #6c63ff33, #a855f733)',
+    historic: 'linear-gradient(135deg, #ffc10733, #ff6b3533)',
+  };
+  const badgeClass = {scenic:'badge-scenic',food:'badge-food',attraction:'badge-attraction',historic:'badge-historic'};
+
+  container.innerHTML = items.map(d => `
+    <div class="discover-card" onclick="showDiscoveryDetail('${d.name}')">
+      <div class="card-img" style="background:${typeImages[d.type] || typeImages.attraction}; display:flex;align-items:center;justify-content:center;">
+        <span style="font-size:2.5rem">${d.icon}</span>
+        <span class="card-badge ${badgeClass[d.type] || 'badge-attraction'}">${d.type}</span>
+      </div>
+      <div class="card-info">
+        <h4>${d.name}</h4>
+        <p><span class="card-rating">★ ${d.rating}</span> · ${d.dist ? d.dist.toFixed(0) + ' mi' : 'Nearby'}</p>
+        <p style="margin-top:2px;opacity:.7">${d.desc}</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showDiscoveryDetail(name) {
+  const d = state.discoveries.find(x => x.name === name) || discoveryDB.find(x => x.name === name);
+  if (!d) return;
+  showToast(d.icon, `${d.name} — ${d.dist ? d.dist.toFixed(0) + ' mi away' : 'Nearby'}`);
+
+  // Center map on discovery
+  const target = geoToCanvas(d.lat, d.lng);
+  mapOffset.x = mapW/2 - target.x + mapOffset.x;
+  mapOffset.y = mapH/2 - target.y + mapOffset.y;
+}
+
+// ============ AMBIENCE SOUND ENGINE ============
+const ambienceTypes = [
+  {id:'highway',icon:'🛣️',label:'Highway',freq:[80,120],type:'brown'},
+  {id:'rain',icon:'🌧️',label:'Rain',freq:[400,800],type:'pink'},
+  {id:'campfire',icon:'🔥',label:'Campfire',freq:[200,400],type:'crackle'},
+  {id:'wind',icon:'🌬️',label:'Desert Wind',freq:[100,300],type:'white'},
+  {id:'night',icon:'🌙',label:'Night Drive',freq:[60,100],type:'brown'},
+  {id:'ocean',icon:'🌊',label:'Coast',freq:[150,350],type:'pink'},
+];
+
+function initAmbience() {
+  const grid = document.getElementById('ambience-grid');
+  grid.innerHTML = ambienceTypes.map(a => `
+    <div class="ambience-btn" id="amb-${a.id}" onclick="toggleAmbience('${a.id}')">
+      <div class="ab-icon">${a.icon}</div>
+      <div class="ab-label">${a.label}</div>
+    </div>
+  `).join('');
+
+  // Create visualizer bars
+  const viz = document.getElementById('visualizer');
+  for (let i = 0; i < 20; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'viz-bar';
+    bar.style.height = '4px';
+    viz.appendChild(bar);
+  }
+}
+
+function toggleAmbience(id) {
+  // Initialize audio context on user interaction
+  if (!state.audioCtx) {
+    state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  const ambi = ambienceTypes.find(a => a.id === id);
+  if (!ambi) return;
+
+  // Stop current
+  if (state.currentAmbience === id) {
+    stopAmbience();
+    return;
+  }
+
+  stopAmbience();
+  state.currentAmbience = id;
+  document.getElementById(`amb-${id}`).classList.add('playing');
+
+  // Generate ambient noise
+  const ctx = state.audioCtx;
+  const bufferSize = 2 * ctx.sampleRate;
+  const buffer = ctx.createBuffer(2, bufferSize, ctx.sampleRate);
+
+  for (let channel = 0; channel < 2; channel++) {
+    const data = buffer.getChannelData(channel);
+    let b0=0, b1=0, b2=0, b3=0, b4=0, b5=0, b6=0;
+
+    for (let i = 0; i < bufferSize; i++) {
+      const white = Math.random() * 2 - 1;
+
+      if (ambi.type === 'pink') {
+        b0 = 0.99886*b0 + white*0.0555179;
+        b1 = 0.99332*b1 + white*0.0750759;
+        b2 = 0.96900*b2 + white*0.1538520;
+        b3 = 0.86650*b3 + white*0.3104856;
+        b4 = 0.55000*b4 + white*0.5329522;
+        b5 = -0.7616*b5 - white*0.0168980;
+        data[i] = (b0+b1+b2+b3+b4+b5+b6+white*0.5362) * 0.05;
+        b6 = white * 0.115926;
+      } else if (ambi.type === 'brown') {
+        b0 = (b0 + (0.02 * white)) / 1.02;
+        data[i] = b0 * 2.5;
+      } else if (ambi.type === 'crackle') {
+        data[i] = white * (Math.random() < 0.01 ? 0.5 : 0.02) * (0.5 + 0.5 * Math.sin(i/bufferSize * 20));
+      } else {
+        data[i] = white * 0.05;
+      }
+    }
+  }
+
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + 1);
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = (ambi.freq[0] + ambi.freq[1]) / 2;
+  filter.Q.value = 0.5;
+
+  source.connect(filter).connect(gain).connect(ctx.destination);
+  source.start();
+
+  state.ambienceNodes = {source, gain, filter};
+
+  // Animate visualizer
+  animateVisualizer();
+  showToast(ambi.icon, `Playing: ${ambi.label}`);
+}
+
+function stopAmbience() {
+  if (state.ambienceNodes.gain) {
+    state.ambienceNodes.gain.gain.linearRampToValueAtTime(0, state.audioCtx.currentTime + 0.5);
+    setTimeout(() => {
+      try { state.ambienceNodes.source.stop(); } catch(e) {}
+    }, 600);
+  }
+  if (state.currentAmbience) {
+    document.getElementById(`amb-${state.currentAmbience}`).classList.remove('playing');
+  }
+  state.currentAmbience = null;
+  state.ambienceNodes = {};
+}
+
+function animateVisualizer() {
+  const bars = document.querySelectorAll('.viz-bar');
+  function update() {
+    if (!state.currentAmbience) {
+      bars.forEach(b => b.style.height = '4px');
+      return;
+    }
+    bars.forEach(b => {
+      b.style.height = (4 + Math.random() * 26) + 'px';
+    });
+    requestAnimationFrame(update);
+  }
+  update();
+}
+
+// ============ ELEVATION ============
+function initElevation() {
+  const chart = document.getElementById('elev-chart');
+  const elevData = [];
+  let base = 3000 + Math.random() * 4000;
+  for (let i = 0; i < 50; i++) {
+    base += (Math.random() - 0.5) * 500;
+    base = Math.max(500, Math.min(12000, base));
+    elevData.push(base);
+  }
+  state.elevation = elevData;
+
+  const max = Math.max(...elevData);
+  chart.innerHTML = elevData.map(e =>
+    `<div class="elev-bar" style="height:${(e/max)*100}%"></div>`
+  ).join('');
+
+  const currentElev = elevData[Math.floor(elevData.length * 0.4)];
+  document.getElementById('elev-current').textContent = Math.round(currentElev).toLocaleString() + ' ft';
+}
+
+// ============ JOURNAL ============
+function renderJournal() {
+  const container = document.getElementById('journal-entries');
+  if (state.journal.length === 0) {
+    container.innerHTML = '<p style="text-align:center;color:var(--text2);padding:20px;font-size:.85rem">No entries yet. Start capturing your journey!</p>';
+    return;
+  }
+
+  container.innerHTML = state.journal.map((e, i) => `
+    <div class="journal-entry fade-in" style="animation-delay:${i * 0.1}s">
+      <div class="je-date">${new Date(e.date).toLocaleString()}</div>
+      ${e.location ? `<div class="je-location">📍 ${e.location}</div>` : ''}
+      <div class="je-text">${e.text}</div>
+      ${e.photo ? `<img class="je-photo" src="${e.photo}" alt="Trip photo">` : ''}
+    </div>
+  `).join('');
+}
+
+function addJournalEntry(text, photo) {
+  const entry = {
+    date: Date.now(),
+    text,
+    photo: photo || null,
+    location: state.position ? `${state.position.lat.toFixed(4)}, ${state.position.lng.toFixed(4)}` : null,
+  };
+  state.journal.unshift(entry);
+  localStorage.setItem('rt-journal', JSON.stringify(state.journal));
+  if (photo) {
+    state.totalPhotos++;
+    localStorage.setItem('rt-photos', state.totalPhotos);
+  }
+  renderJournal();
+  updateStats();
+  showToast('📓', 'Journal entry saved!');
+}
+
+// ============ WAYPOINTS ============
+function renderWaypoints() {
+  const container = document.getElementById('waypoint-list');
+  container.innerHTML = state.waypoints.map((wp, i) => `
+    <div class="waypoint">
+      <div class="wp-number">${i + 1}</div>
+      <div class="wp-info">
+        <h4>${wp.name}</h4>
+        <p>${wp.type || 'waypoint'}</p>
+      </div>
+      <button class="wp-remove" onclick="removeWaypoint(${i})">✕</button>
+    </div>
+  `).join('');
+
+  updateRouteSummary();
+}
+
+function addWaypoint() {
+  const name = prompt('Enter stop name (e.g., "Sedona, AZ"):');
+  if (!name) return;
+
+  // Simple geocoding approximation for demo
+  const wp = {name, lat: 35 + Math.random() * 10, lng: -105 - Math.random() * 15, type: 'custom'};
+  state.waypoints.push(wp);
+  saveWaypoints();
+  renderWaypoints();
+  routeAnimProgress = 0;
+  showToast('📍', `Added: ${name}`);
+}
+
+function removeWaypoint(idx) {
+  state.waypoints.splice(idx, 1);
+  saveWaypoints();
+  renderWaypoints();
+  routeAnimProgress = 0;
+}
+
+function saveWaypoints() {
+  localStorage.setItem('rt-waypoints', JSON.stringify(state.waypoints));
+}
+
+function updateRouteSummary() {
+  let totalDist = 0;
+  for (let i = 1; i < state.waypoints.length; i++) {
+    totalDist += haversine(
+      state.waypoints[i-1].lat, state.waypoints[i-1].lng,
+      state.waypoints[i].lat, state.waypoints[i].lng
+    );
+  }
+  document.getElementById('route-distance').textContent = Math.round(totalDist) + ' mi';
+  document.getElementById('route-time').textContent = Math.round(totalDist / 55) + 'h ' + Math.round((totalDist / 55 % 1) * 60) + 'm';
+  document.getElementById('route-fuel').textContent = '$' + Math.round(totalDist / 28 * 3.50);
+}
+
+// ============ STATS ============
+function updateStats() {
+  document.getElementById('total-miles').textContent = Math.round(state.totalDistance);
+  const hrs = Math.floor((Date.now() - state.tripStart) / 3600000);
+  document.getElementById('total-time').textContent = hrs + 'h';
+  document.getElementById('total-stops').textContent = state.totalStops;
+  document.getElementById('total-photos').textContent = state.totalPhotos;
+
+  // Timeline
+  const timeline = document.getElementById('timeline-items');
+  const now = new Date();
+  const events = [
+    {time: '6:00 AM', title: 'Trip Started', desc: 'Hit the road!'},
+    {time: '8:30 AM', title: 'Fuel Stop', desc: 'Topped off the tank'},
+    {time: '10:15 AM', title: 'Scenic Overlook', desc: 'Amazing mountain view'},
+    {time: now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}), title: 'Current', desc: 'On the road'},
+  ];
+  timeline.innerHTML = events.map(e => `
+    <div class="timeline-item">
+      <div class="tl-time">${e.time}</div>
+      <div class="tl-content">
+        <strong>${e.title}</strong>
+        <span>${e.desc}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ============ PARTICLES ============
+function initParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.animationDuration = (8 + Math.random() * 12) + 's';
+    p.style.animationDelay = Math.random() * 10 + 's';
+    p.style.width = (1 + Math.random() * 2) + 'px';
+    p.style.height = p.style.width;
+    container.appendChild(p);
+  }
+}
+
+// ============ TOAST ============
+function showToast(icon, text) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toast-icon').textContent = icon;
+  document.getElementById('toast-text').textContent = text;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+// ============ EVENT LISTENERS ============
+function setupEventListeners() {
+  // Navigation
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      item.classList.add('active');
+
+      const tab = item.dataset.tab;
+      closeAllPanels();
+
+      if (tab === 'journal') {
+        document.getElementById('journal-modal').classList.add('open');
+      } else if (tab === 'music') {
+        document.getElementById('music-panel').classList.add('open');
+      } else if (tab === 'elevation') {
+        document.getElementById('elevation-strip').classList.add('open');
+      }
+    });
+  });
+
+  // Discover button
+  document.getElementById('btn-discover').addEventListener('click', () => {
+    const panel = document.getElementById('discover-panel');
+    const btn = document.getElementById('btn-discover');
+
+    if (panel.classList.contains('open')) {
+      panel.classList.remove('open');
+      btn.classList.remove('active');
+    } else {
+      closeAllPanels();
+      panel.classList.add('open');
+      btn.classList.add('active');
+      generateNearbyDiscoveries();
+    }
+  });
+
+  // Stats
+  document.getElementById('btn-stats').addEventListener('click', () => {
+    updateStats();
+    document.getElementById('stats-modal').classList.toggle('open');
+  });
+
+  // Planner
+  document.getElementById('btn-planner').addEventListener('click', () => {
+    document.getElementById('planner-modal').classList.toggle('open');
+  });
+
+  // Add waypoint
+  document.getElementById('btn-add-waypoint').addEventListener('click', addWaypoint);
+
+  // Locate me
+  document.getElementById('btn-locate').addEventListener('click', () => {
+    if (state.position) {
+      mapOffset = {x: 0, y: 0};
+      showToast('📍', 'Centered on your location');
+    }
+  });
+
+  // Journal
+  document.getElementById('btn-new-entry').addEventListener('click', () => {
+    document.getElementById('new-entry-form').classList.add('visible');
+    document.getElementById('btn-new-entry').style.display = 'none';
+  });
+
+  document.getElementById('btn-entry-cancel').addEventListener('click', () => {
+    document.getElementById('new-entry-form').classList.remove('visible');
+    document.getElementById('btn-new-entry').style.display = 'flex';
+    document.getElementById('entry-text').value = '';
+    document.getElementById('photo-preview').style.display = 'none';
+  });
+
+  document.getElementById('btn-entry-save').addEventListener('click', () => {
+    const text = document.getElementById('entry-text').value.trim();
+    if (!text) return;
+    const photo = document.getElementById('photo-preview').src;
+    const hasPhoto = document.getElementById('photo-preview').style.display !== 'none';
+    addJournalEntry(text, hasPhoto ? photo : null);
+    document.getElementById('entry-text').value = '';
+    document.getElementById('photo-preview').style.display = 'none';
+    document.getElementById('new-entry-form').classList.remove('visible');
+    document.getElementById('btn-new-entry').style.display = 'flex';
+  });
+
+  document.getElementById('btn-photo').addEventListener('click', () => {
+    document.getElementById('photo-input').click();
+  });
+
+  document.getElementById('photo-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      document.getElementById('photo-preview').src = ev.target.result;
+      document.getElementById('photo-preview').style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Close modals on backdrop click
+  ['journal-modal', 'stats-modal', 'planner-modal'].forEach(id => {
+    document.getElementById(id).addEventListener('click', (e) => {
+      if (e.target.id === id) {
+        document.getElementById(id).classList.remove('open');
+      }
+    });
+  });
+}
+
+function closeAllPanels() {
+  document.getElementById('discover-panel').classList.remove('open');
+  document.getElementById('music-panel').classList.remove('open');
+  document.getElementById('elevation-strip').classList.remove('open');
+  document.getElementById('btn-discover').classList.remove('active');
+}
+
+// ============ SERVICE WORKER REGISTRATION ============
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ============ WAKE LOCK (keep screen on) ============
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      await navigator.wakeLock.request('screen');
+    }
+  } catch(e) {}
+}
+requestWakeLock();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') requestWakeLock();
+});
+</script>
+</body>
+</html>
